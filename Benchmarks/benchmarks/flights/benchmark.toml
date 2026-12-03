@@ -1,0 +1,14 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026, NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
+name = "flights"
+description = "2008 US flights (about 7M rows, one wide table): scans, group-bys and Immerse-style dashboard queries"
+iterations = 5
+warmup = 1
+
+# Data: <dataset-root>/flights/*.parquet; scripts/gen_flights.py converts flights_2008_7M.csv
+# (from the old HeavyDB benchmark data) and can write reference results for --expected.
+# Queries are the old suite's Q001-Q017 (the two disabled ones are omitted); the dashboard
+# queries' date ranges were moved from 1996-97 to 2008 so that they select rows.
+[[tables]]
+name = "flights"

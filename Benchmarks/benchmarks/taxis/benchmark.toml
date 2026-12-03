@@ -1,0 +1,19 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026, NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
+name = "taxis"
+description = "NYC taxi trips 2009-2015 (billion-row scale, one wide table): aggregations and filtered counts"
+iterations = 5
+warmup = 1
+
+# Data: <dataset-root>/taxis/*.parquet, one file per input file; scripts/gen_taxis.py converts the
+# h1_2013.txt.gz-style CSV files.  Queries are the old suite's MQ01-MQ06 (cab_type became
+# cab_type_id: the source files carry the id).
+[[tables]]
+name = "taxis"
+
+# No reference result exists for these (row-id and random sampling are not deterministic), so
+# they always report an expected failure under --expected.
+[verify_xfail]
+mq05 = "no reference result: selects rows by HeavyDB's rowid"
+mq06 = "no reference result: SAMPLE_RATIO picks random rows"
