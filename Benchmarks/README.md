@@ -87,6 +87,23 @@ dir first) and rejects `--convert-decimals-to-floats`. Datasets generated this w
 `schema.sql` as is, so no column types need adapting. Output at SF0.1 was verified to run
 all enabled TPC-H queries.
 
+### TPC-DS
+
+`benchmarks/tpcds` has the 24-table schema and the 99 standard queries (DuckDB's `tpcds_queries()`,
+qualification parameters). The data and the reference results come from DuckDB's `tpcds` extension:
+
+```bash
+pip install duckdb pandas pyarrow sqlglot
+Benchmarks/scripts/gen_tpcds.py 1 /path/to/tpcds-sf1 --expected /path/to/tpcds-sf1-expected
+Benchmarks/run_benchmark.py run tpcds --data /path/to/tpcds-sf1 --expected /path/to/tpcds-sf1-expected
+```
+
+At SF1 on a CPU build, 62 queries are enabled and 37 are listed under `[disabled]` with the reason
+(INTERSECT/EXCEPT, ROLLUP, UNION without ALL, FULL JOIN, joins without an equality condition, two
+server crashes, ...). 16 of the enabled queries are listed under `[verify_xfail]`: their results
+differ from DuckDB (mostly decimal division and text ordering). `--queries q04` runs a disabled
+query anyway. Re-check both lists when the server changes. Results are not yet checked on GPU.
+
 ## Adding a benchmark
 
 1. `benchmarks/<name>/benchmark.toml`: `name`, `description`, `iterations`, `warmup`, `[[tables]]`

@@ -16,6 +16,11 @@ def summarize(values):
             "mean": statistics.fmean(values), "max": max(values)}
 
 
+def _clip(text, head=200, tail=300):
+    """Keep the start and the end of a long message: a SQL error is the end of it."""
+    return text if len(text) <= head + tail else text[:head] + " ... " + text[-tail:]
+
+
 def run_queries(bench, client, queries, iterations, warmup, log=print, out=None, verifier=None,
                 timeout=None):
     """Run the queries; results are appended to `out` (if given) so they survive an exception.
@@ -52,7 +57,7 @@ def run_queries(bench, client, queries, iterations, warmup, log=print, out=None,
                     line += "\n           %s" % v["message"].replace("\n", "\n           ")
             log(line)
         except SqlError as e:
-            rec.update(status="error", error=str(e)[:500])
+            rec.update(status="error", error=_clip(str(e)))
             log("  %-8s FAILED: %s" % (name, str(e).splitlines()[-1][:120]))
             try:  # a dead server also shows up as a failed statement (e.g. a failed docker exec)
                 client.runtime.check_alive()
@@ -64,7 +69,7 @@ def run_queries(bench, client, queries, iterations, warmup, log=print, out=None,
             log("  %-8s FAILED: %s" % (name, msg))
             gone = "query %s %s" % (name, msg)
         except (RuntimeError, OSError) as e:
-            rec.update(status="error", error=str(e)[:500])
+            rec.update(status="error", error=_clip(str(e)))
             log("  %-8s FAILED (server unavailable): %s" % (name, str(e).splitlines()[-1][:120]))
             gone = str(e).splitlines()[0]
         out.append(rec)

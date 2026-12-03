@@ -1,0 +1,119 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026, NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
+name = "tpcds"
+description = "TPC-DS decision support benchmark (99 queries)"
+iterations = 3
+warmup = 1
+
+# Data: <dataset-root>/<table>/*.parquet for the 24 tables; scripts/gen_tpcds.py makes it
+# (and reference results for --expected) with DuckDB.  The queries are DuckDB's tpcds_queries()
+# (the standard templates with the qualification-run parameters).
+
+[[tables]]
+name = "call_center"
+[[tables]]
+name = "catalog_page"
+[[tables]]
+name = "catalog_returns"
+[[tables]]
+name = "catalog_sales"
+[[tables]]
+name = "customer"
+[[tables]]
+name = "customer_address"
+[[tables]]
+name = "customer_demographics"
+[[tables]]
+name = "date_dim"
+[[tables]]
+name = "household_demographics"
+[[tables]]
+name = "income_band"
+[[tables]]
+name = "inventory"
+[[tables]]
+name = "item"
+[[tables]]
+name = "promotion"
+[[tables]]
+name = "reason"
+[[tables]]
+name = "ship_mode"
+[[tables]]
+name = "store"
+[[tables]]
+name = "store_returns"
+[[tables]]
+name = "store_sales"
+[[tables]]
+name = "time_dim"
+[[tables]]
+name = "warehouse"
+[[tables]]
+name = "web_page"
+[[tables]]
+name = "web_returns"
+[[tables]]
+name = "web_sales"
+[[tables]]
+name = "web_site"
+
+# Queries HeavyDB cannot currently run (checked at SF1 with a CPU build): name = "reason"
+[disabled]
+q04 = "crashes the server: Check failed in RelLeftDeepInnerJoin.cpp:236 (CTE self-join of year_total)"
+q05 = "concat() of strings (||) not supported by the SQL parser"
+q08 = "INTERSECT/EXCEPT not supported (LogicalIntersect/LogicalMinus)"
+q10 = "no equijoin condition: hash join failed and loop join is not possible"
+q11 = "crashes the server: Check failed in RelLeftDeepInnerJoin.cpp:236 (CTE self-join of year_total)"
+q12 = "crashes the server (window function over an aggregate)"
+q14 = "INTERSECT/EXCEPT not supported (LogicalIntersect/LogicalMinus)"
+q16 = "no equijoin condition: hash join failed and loop join is not possible"
+q18 = "GROUP BY ROLLUP/GROUPING SETS not supported"
+q22 = "GROUP BY ROLLUP/GROUPING SETS not supported"
+q28 = "no equijoin condition: hash join failed and loop join is not possible"
+q31 = "does not finish within 300 s at SF1"
+q35 = "no equijoin condition: hash join failed and loop join is not possible"
+q36 = "UNION without ALL not supported"
+q38 = "INTERSECT/EXCEPT not supported (LogicalIntersect/LogicalMinus)"
+q39 = "STDDEV_SAMP not supported"
+q47 = "does not finish within 300 s at SF1"
+q49 = "UNION without ALL not supported"
+q51 = "FULL OUTER JOIN not supported"
+q57 = "does not finish within 300 s at SF1"
+q67 = "GROUP BY ROLLUP/GROUPING SETS not supported"
+q69 = "no equijoin condition: hash join failed and loop join is not possible"
+q70 = "GROUP BY ROLLUP/GROUPING SETS not supported"
+q72 = "DATE + INTEGER arithmetic not supported"
+q74 = "cannot compare INTEGER and VARCHAR (CTE with a literal column)"
+q75 = "UNION without ALL not supported"
+q76 = "UNION branches need exactly the same column types"
+q77 = "GROUP BY ROLLUP/GROUPING SETS not supported"
+q80 = "concat() of strings (||) not supported by the SQL parser"
+q84 = "concat() of strings (||) not supported by the SQL parser"
+q86 = "GROUP BY ROLLUP/GROUPING SETS not supported"
+q87 = "INTERSECT/EXCEPT not supported (LogicalIntersect/LogicalMinus)"
+q88 = "no equijoin condition: hash join failed and loop join is not possible"
+q94 = "no equijoin condition: hash join failed and loop join is not possible"
+q95 = "IN (subquery) with more than 10000 values exceeds g_watchdog_in_clause_max_num_elem_non_bitmap"
+q97 = "FULL OUTER JOIN not supported"
+q99 = "fails with an empty error message (heavysql exits non-zero)"
+
+# Queries that run but whose result differs from DuckDB's: reported as "expected-failure" with --expected.
+[verify_xfail]
+q02 = "decimal division truncates instead of rounding: results differ from DuckDB in the last digits"
+q20 = "decimal division truncates instead of rounding: results differ from DuckDB in the last digits"
+q21 = "ORDER BY on a dictionary-encoded text column does not sort lexicographically"
+q30 = "NULL vs empty string: HeavyDB returns NULL where the reference has ''"
+q34 = "ORDER BY on a dictionary-encoded text column does not sort lexicographically"
+q46 = "ORDER BY on a dictionary-encoded text column does not sort lexicographically"
+q58 = "decimal division truncates instead of rounding: results differ from DuckDB in the last digits"
+q59 = "decimal division truncates instead of rounding: results differ from DuckDB in the last digits"
+q62 = "ORDER BY on a dictionary-encoded text column does not sort lexicographically"
+q66 = "decimal division truncates instead of rounding: results differ from DuckDB in the last digits"
+q71 = "result differs from DuckDB (not diagnosed)"
+q78 = "decimal division truncates instead of rounding: results differ from DuckDB in the last digits"
+q79 = "result differs from DuckDB (not diagnosed)"
+q83 = "decimal division truncates instead of rounding: results differ from DuckDB in the last digits"
+q90 = "decimal division truncates instead of rounding: results differ from DuckDB in the last digits"
+q98 = "result differs from DuckDB: 0.0 where the reference has NaN (not diagnosed)"
