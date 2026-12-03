@@ -1,0 +1,20 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026, NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
+name = "ssb"
+description = "Star Schema Benchmark (13 queries over one fact table and four dimensions)"
+iterations = 5
+warmup = 1
+
+# Data: <dataset-root>/<table>/*.parquet for lineorder, customer, supplier, part and dwdate;
+# scripts/gen_ssb.py makes it (and reference results for --expected) from ssb-dbgen and DuckDB.
+[[tables]]
+name = "lineorder"
+[[tables]]
+name = "customer"
+[[tables]]
+name = "supplier"
+[[tables]]
+name = "part"
+[[tables]]
+name = "dwdate"

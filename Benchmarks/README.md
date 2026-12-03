@@ -136,6 +136,23 @@ Benchmarks/run_benchmark.py run taxis --data /path/to/taxis --expected /path/to/
 `[verify_xfail]`. The other four pass verification on a CPU build. The `pickup_point` and
 `dropoff_point` geometry columns are not loaded. Only the 20M-row sample has been run.
 
+### SSB
+
+`benchmarks/ssb` is the Star Schema Benchmark: 13 queries (Q1.1-Q4.3) over `lineorder` and four
+dimension tables. The date dimension is called `dwdate` because `DATE` is a reserved word. The data
+comes from [ssb-dbgen](https://github.com/eyalroz/ssb-dbgen), which you build once; `gen_ssb.py` runs it
+and converts the output to Parquet with DuckDB (and writes reference results):
+
+```bash
+git clone https://github.com/eyalroz/ssb-dbgen.git
+cmake -S ssb-dbgen -B ssb-dbgen/build -DEOL_HANDLING=ON && cmake --build ssb-dbgen/build
+Benchmarks/scripts/gen_ssb.py 1 /path/to/ssb-sf1 --dbgen ssb-dbgen/build/dbgen --expected /path/to/ssb-sf1-expected
+Benchmarks/run_benchmark.py run ssb --data /path/to/ssb-sf1 --expected /path/to/ssb-sf1-expected
+```
+
+Scale factor 1 is 6M `lineorder` rows. All 13 queries pass verification at SF1 on a CPU build; the
+whole run takes about 3 seconds.
+
 ## Adding a benchmark
 
 1. `benchmarks/<name>/benchmark.toml`: `name`, `description`, `iterations`, `warmup`, `[[tables]]`
