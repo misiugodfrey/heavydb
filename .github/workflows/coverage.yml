@@ -1,0 +1,164 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026, NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
+name: Coverage
+
+# On-demand per-component code coverage (Clang source-based coverage, llvm-cov).
+# Builds every registered test instrumented on a CUDA build, runs them one at a
+# time and publishes the per-component table as a job summary and as a workflow
+# artifact. See scripts/ci/coverage_report.py and scripts/ci/run_coverage.sh;
+# locally: `dev-tools/dev.sh test coverage-full --build-dir=<dir>`.
+#
+# Triggering: workflow_dispatch only. It is deliberately not part of
+# nightly.yml: a run takes hours (the instrumented fat test binaries are large
+# and slow) and it is meant to be started when a number is needed.
+#
+# Build and test run in ONE job, with no pack_image step: the instrumented build
+# tree is ~65 GB, and staging a copy of it into an image would run the runner
+# out of disk (as the ASAN jobs in nightly.yml found). The job runs on a GPU
+# runner because the CUDA host code is only exercised with a GPU present.
+#
+# The build flags mirror scripts/ci/configs/coverage.sh and the coverage-full
+# test variant (scripts/ci/configs/tests/coverage-full.sh), which are the
+# source of truth for what is built and which tests run.
+
+on:
+  workflow_dispatch:
+    inputs:
+      sha1:
+        description: "SHA or branch to measure (default: the dispatched ref)"
+        default: ""
+      ctest_args:
+        description: >-
+          ctest selection override, e.g. "-R ^ExecuteTest$ --timeout 14400".
+          Default: every registered test except StoragePerfTest,
+          S3SelectClientTest and MultiInstanceTest.
+        default: ""
+      per_test:
+        description: "Run each test separately and keep one profile per test"
+        type: boolean
+        default: true
+      upload_profraw:
+        description: "Also upload the raw per-test profiles (~10 GB for a full run)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  setup:
+    name: setup
+    runs-on: linux-amd64-cpu16
+    outputs:
+      sha: ${{ steps.resolve.outputs.sha }}
+    steps:
+      - id: resolve
+        uses: actions/github-script@v9
+        with:
+          script: |
+            const { owner, repo } = context.repo;
+            const input = ((context.payload.inputs || {}).sha1 || '').trim();
+            let sha = context.sha;
+            if (input) {
+              const { data } = await github.rest.repos.getCommit({ owner, repo, ref: input });
+              sha = data.sha;
+            }
+            core.setOutput('sha', sha);
+
+  coverage:
+    name: coverage (CUDA, all tests)
+    needs: setup
+    # Instrumented build plus the full suite; raise above the 360-min default.
+    timeout-minutes: 720
+    runs-on: linux-amd64-gpu-t4-latest-1
+    container:
+      image: ghcr.io/heavyai/heavydb/core-build-ubuntu22.04-static-cuda12.9.2-x86_64:latest
+      credentials:
+        username: ${{ github.actor }}
+        password: ${{ secrets.GITHUB_TOKEN }}
+    env:
+      CC: clang
+      CXX: clang++
+      # Warnings stay errors, as in the other CUDA Clang build. The extra
+      # flags keep the build from downloading optional components.
+      CMAKE_FLAGS: >-
+        -DENABLE_CODE_COVERAGE=ON
+        -DENABLE_CUDA=ON
+        -DENABLE_RENDERING=OFF
+        -DENABLE_RENDER_TESTS=OFF
+        -DCMAKE_BUILD_TYPE=Release
+        -DPREFER_STATIC_LIBS=ON
+        -DENABLE_TESTS=ON
+        -DMAPD_IMMERSE_DOWNLOAD=OFF
+        -DHEAVYIQ_DOWNLOAD=OFF
+      MAKE_TARGETS: "mapd_java_components all_tests_build_only"
+      BUILD_DIR: build
+      # Match the framework's other test jobs (see the ASAN job in nightly.yml).
+      HOME: /root
+      COVERAGE_CTEST_ARGS: >-
+        ${{ inputs.ctest_args != '' && inputs.ctest_args || '-E StoragePerfTest|S3SelectClientTest|MultiInstanceTest --timeout 14400' }}
+      COVERAGE_REPORT_ARGS: ${{ inputs.per_test && '--per-test' || '' }}
+      COVERAGE_OUT_NAME: coverage
+      AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+      AWS_REGION: us-west-1
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.setup.outputs.sha }}
+      - name: Build (no pack)
+        uses: ./.github/actions/heavydb-build-and-pack
+        with:
+          pack: "false"
+          mvn-log-name: coverage-mvn-build-log
+      - name: Configure AWS credentials
+        run: scripts/ci/write_aws_conf.sh
+      - name: Init heavy
+        run: scripts/ci/init_heavy.sh
+      - name: Run tests and write the coverage report
+        # Exits non-zero if any test failed or timed out, after writing the
+        # report, so the artifact below is still published.
+        run: scripts/ci/run_coverage.sh
+      - name: Job summary
+        if: always()
+        run: |
+          out="build/${COVERAGE_OUT_NAME}"
+          {
+            echo "## Coverage"
+            echo
+            echo "Commit: \`${{ needs.setup.outputs.sha }}\`"
+            echo
+            echo "ctest selection: \`${COVERAGE_CTEST_ARGS}\`"
+            echo
+            if [ -f "$out/coverage.md" ]; then cat "$out/coverage.md"; else echo "No report was written."; fi
+            if [ -s "$out/failed_tests.txt" ]; then
+              echo
+              echo "### Failed or timed-out tests (no coverage from these)"
+              echo
+              sed 's/^/- /' "$out/failed_tests.txt"
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload coverage report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: coverage-report
+          path: |
+            build/coverage/coverage.md
+            build/coverage/coverage.json
+            build/coverage/failed_tests.txt
+            build/coverage/merged.profdata
+          if-no-files-found: warn
+      - name: Upload raw profiles
+        if: ${{ always() && inputs.upload_profraw }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: coverage-profraw
+          path: build/coverage/profraw
+          if-no-files-found: ignore
+          retention-days: 7
